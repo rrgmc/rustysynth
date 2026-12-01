@@ -397,11 +397,44 @@ impl Synthesizer {
         self.note_off_all_channel(channel, false);
     }
 
+    /// Makes a channel a percussion channel, or a melodic one: what Roland
+    /// GS's "Use for Rhythm Part" SysEx (`F0 41 dev 42 12 40 1x 15 vv sum F7`)
+    /// asks of a part. A percussion channel plays the drum banks (its bank
+    /// select plus 128) and chooses its kit by program, as `PERCUSSION_CHANNEL`
+    /// does; the bank select and program the channel has are kept. Voices
+    /// already sounding play on. `reset` puts every channel back, with
+    /// `PERCUSSION_CHANNEL` the only percussion channel.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel` - The channel to change.
+    /// * `percussion` - Whether it plays drums.
+    pub fn set_percussion_channel(&mut self, channel: i32, percussion: bool) {
+        if let Some(channel) = usize::try_from(channel)
+            .ok()
+            .and_then(|c| self.channels.get_mut(c))
+        {
+            channel.set_percussion(percussion);
+        }
+    }
+
+    /// Whether a channel is a percussion channel (`set_percussion_channel`).
+    pub fn is_percussion_channel(&self, channel: i32) -> bool {
+        usize::try_from(channel)
+            .ok()
+            .and_then(|c| self.channels.get(c))
+            .is_some_and(|c| c.is_percussion_channel)
+    }
+
     /// Resets the synthesizer.
+    ///
+    /// `PERCUSSION_CHANNEL` becomes the only percussion channel again, whatever
+    /// `set_percussion_channel` made of the channels, as a GS reset does.
     pub fn reset(&mut self) {
         self.voices.clear();
 
-        for channel in &mut self.channels {
+        for (i, channel) in self.channels.iter_mut().enumerate() {
+            channel.is_percussion_channel = i == Synthesizer::PERCUSSION_CHANNEL;
             channel.reset();
         }
 
@@ -1082,6 +1115,33 @@ mod tests {
             0_f32,
             "a melodic channel tunes its keys through the font"
         );
+    }
+
+    /// A GS rhythm part: another channel plays the drum banks, keeping its
+    /// bank select and program, until it is made melodic again or reset.
+    #[test]
+    fn a_channel_made_percussion_plays_the_drum_banks_until_reset() {
+        let mut synthesizer = test_synthesizer();
+        synthesizer.process_midi_message(10, 0xB0, 0x00, 1);
+        synthesizer.process_midi_message(10, 0xC0, 16, 0);
+
+        synthesizer.set_percussion_channel(10, true);
+        assert!(synthesizer.is_percussion_channel(10));
+        assert_eq!(synthesizer.channels[10].get_bank_number(), 128 + 1);
+        assert_eq!(synthesizer.channels[10].get_patch_number(), 16);
+        synthesizer.process_midi_message(10, 0xB0, 0x00, 0);
+        assert_eq!(synthesizer.channels[10].get_bank_number(), 128);
+
+        synthesizer.set_percussion_channel(9, false);
+        assert!(!synthesizer.is_percussion_channel(9));
+        assert_eq!(synthesizer.channels[9].get_bank_number(), 0);
+
+        synthesizer.set_percussion_channel(16, true); // ignored
+        synthesizer.reset();
+        assert!(!synthesizer.is_percussion_channel(10));
+        assert!(synthesizer.is_percussion_channel(9));
+        assert_eq!(synthesizer.channels[10].get_bank_number(), 0);
+        assert_eq!(synthesizer.channels[9].get_bank_number(), 128);
     }
 
     /// A channel outside the sixteen reads as the default rather than panicking.
