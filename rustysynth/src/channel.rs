@@ -204,6 +204,22 @@ impl Channel {
         }
     }
 
+    /// Makes the channel a percussion channel or a melodic one, keeping the
+    /// bank select and the program: a drum kit is chosen by program, as on the
+    /// percussion channel. The bank moves to or from the drum banks (128 and
+    /// up) as `set_bank` would have put it.
+    pub(crate) fn set_percussion(&mut self, percussion: bool) {
+        if percussion == self.is_percussion_channel {
+            return;
+        }
+        self.is_percussion_channel = percussion;
+        if percussion {
+            self.bank_number += 128;
+        } else {
+            self.bank_number -= 128;
+        }
+    }
+
     pub(crate) fn set_patch(&mut self, value: i32) {
         self.patch_number = value;
     }

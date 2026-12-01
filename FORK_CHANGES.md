@@ -131,6 +131,10 @@ measurements; this is the short version.
 - A drum bank the font does not have falls back to the same kit in bank 128 before the standard kit,
   128:0, which was the only fallback. XG files select their kits under bank select 127, which the
   percussion channel reads as bank 255, so their Power, Jazz or TR-808 kits all played as Standard.
+- Any channel can be made a percussion channel, or channel 10 a melodic one, with
+  `Synthesizer::set_percussion_channel()`: what Roland GS's "Use for Rhythm Part" SysEx asks of a
+  part. `reset()` puts channel 10 back as the only one. The synthesizer takes no SysEx itself, so
+  the host reads the message and calls it.
 
 ## New public API
 

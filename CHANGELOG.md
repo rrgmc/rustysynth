@@ -1,5 +1,15 @@
 # v1.5.0
 
+**Any channel can be a percussion channel.** Roland GS's "Use for Rhythm Part" SysEx
+(`F0 41 dev 42 12 40 1x 15 vv sum F7`) turns a part other than channel 10 into a drum part, or
+channel 10 into a melodic one, and the percussion channel was fixed at 9. About 1.4% of a
+618,000-file MIDI/KAR corpus sends it, and their second drum part played the piano.
+`Synthesizer::set_percussion_channel(channel, percussion)` makes a channel play the drum banks (its
+bank select plus 128, the kit chosen by program), keeping its bank select and program;
+`is_percussion_channel(channel)` reads it back; `reset()` makes channel 10 the only percussion
+channel again, as a GS reset does. Parsing the SysEx is left to the host, as the synthesizer takes
+none.
+
 **A drum kit the font lacks in the bank asked for falls back to the same kit, not to Standard.**
 The percussion channel's bank is its bank select plus 128, and a note-on whose bank:patch the font
 did not have went straight to the standard kit, 128:0. Files choose a kit by program and often name
