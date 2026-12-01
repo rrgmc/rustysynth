@@ -285,18 +285,18 @@ struct Resolved {
 /// to the GM sound set, so a trace row says what the synth really chose rather
 /// than what the file asked for.
 fn find_preset(sound_font: &SoundFont, bank: i32, patch: i32) -> Option<usize> {
-    let exact = sound_font
-        .get_presets()
-        .iter()
-        .position(|preset| preset.get_bank_number() == bank && preset.get_patch_number() == patch);
-    if exact.is_some() {
-        return exact;
-    }
-
-    let (fallback_bank, fallback_patch) = if bank < 128 { (0, patch) } else { (128, 0) };
-    sound_font.get_presets().iter().position(|preset| {
-        preset.get_bank_number() == fallback_bank && preset.get_patch_number() == fallback_patch
-    })
+    let fallbacks: &[(i32, i32)] = if bank < 128 {
+        &[(0, patch)]
+    } else {
+        &[(128, patch), (128, 0)]
+    };
+    std::iter::once((bank, patch))
+        .chain(fallbacks.iter().copied())
+        .find_map(|(bank, patch)| {
+            sound_font.get_presets().iter().position(|preset| {
+                preset.get_bank_number() == bank && preset.get_patch_number() == patch
+            })
+        })
 }
 
 fn resolve(
