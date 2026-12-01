@@ -1,5 +1,14 @@
 # v1.5.0
 
+**A drum kit the font lacks in the bank asked for falls back to the same kit, not to Standard.**
+The percussion channel's bank is its bank select plus 128, and a note-on whose bank:patch the font
+did not have went straight to the standard kit, 128:0. Files choose a kit by program and often name
+a bank the font does not have - XG's drum bank 127 arrives as 255 - so every such file's Power, Jazz
+or TR-808 kit played as Standard, even with the kit at 128:16, 128:32 or 128:25. A drum bank now
+falls back to 128:patch first, then 128:0; melodic banks still fall back to the patch in bank 0. In a
+618,568-file MIDI/KAR corpus, about 7,000 files choose a kit under bank select 127 and a few thousand
+more under another nonzero bank.
+
 **A pedal lift is an event, not a level.** A hold pedal defers every note-off on its channel, and
 the decision to release a deferred voice is taken once per render block - 1.45 ms at 44.1 kHz and
 the default block size. A host that drains every event due before it renders therefore hands a

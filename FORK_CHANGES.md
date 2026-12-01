@@ -126,6 +126,12 @@ measurements; this is the short version.
   count their lift too. The tally is never zeroed: a count a voice has latched that compares equal
   again is a voice that never releases.
 
+## Drum kits
+
+- A drum bank the font does not have falls back to the same kit in bank 128 before the standard kit,
+  128:0, which was the only fallback. XG files select their kits under bank select 127, which the
+  percussion channel reads as bank 255, so their Power, Jazz or TR-808 kits all played as Standard.
+
 ## New public API
 
 `Modulator`, `ModulatorSource`, `SoundFontWarning`, `RegionDefect` and `MidiEvent` are exported;
