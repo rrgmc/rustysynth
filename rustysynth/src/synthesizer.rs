@@ -284,27 +284,12 @@ impl Synthesizer {
 
         let channel_info = &self.channels[channel as usize];
 
-        let preset_id = (channel_info.get_bank_number() << 16) | channel_info.get_patch_number();
-
-        let mut preset = self.default_preset;
-        match self.preset_lookup.get(&preset_id) {
-            Some(value) => preset = *value,
-            None => {
-                // Try fallback to the GM sound set.
-                // Normally, the given patch number + the bank number 0 will work.
-                // For drums (bank number >= 128), it seems to be better to select the standard set (128:0).
-                let gm_preset_id = if channel_info.get_bank_number() < 128 {
-                    channel_info.get_patch_number()
-                } else {
-                    128 << 16
-                };
-
-                // If no corresponding preset was found. Use the default one...
-                if let Some(value) = self.preset_lookup.get(&gm_preset_id) {
-                    preset = *value
-                }
-            }
-        }
+        let preset = resolve_preset(
+            &self.preset_lookup,
+            self.default_preset,
+            channel_info.get_bank_number(),
+            channel_info.get_patch_number(),
+        );
 
         let preset = &self.sound_font.presets[preset];
         for preset_region in preset.regions.iter() {
@@ -708,9 +693,63 @@ impl Effects {
     }
 }
 
+/// The preset a note-on plays: the one at `bank:patch`, else the nearest the
+/// font has, else `default_preset`.
+///
+/// A melodic bank the font lacks falls back to the same patch in bank 0, the
+/// GM sound set. A drum bank (128 and up, the percussion channel's bank select
+/// plus 128) falls back to the same *kit* in bank 128 before the standard kit,
+/// 128:0. Files choose a kit by program and often say so with a bank select the
+/// font does not have - XG's drum bank 127 arrives as 255 - and going straight
+/// to 128:0 played every such file's Power, Jazz or TR-808 kit as Standard.
+fn resolve_preset(
+    lookup: &HashMap<i32, usize>,
+    default_preset: usize,
+    bank: i32,
+    patch: i32,
+) -> usize {
+    let fallbacks: &[i32] = if bank < 128 {
+        &[patch]
+    } else {
+        &[(128 << 16) | patch, 128 << 16]
+    };
+    std::iter::once((bank << 16) | patch)
+        .chain(fallbacks.iter().copied())
+        .find_map(|id| lookup.get(&id).copied())
+        .unwrap_or(default_preset)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A font with the standard kit, the Power kit and a piano, by preset id.
+    fn kits() -> HashMap<i32, usize> {
+        HashMap::from([(128 << 16, 1), ((128 << 16) | 16, 2), (0, 3)])
+    }
+
+    #[test]
+    fn a_drum_bank_the_font_lacks_keeps_the_kit() {
+        // XG: bank select 127 on the drum channel, program 16 (Power).
+        assert_eq!(resolve_preset(&kits(), 0, 128 + 127, 16), 2);
+    }
+
+    #[test]
+    fn a_kit_the_font_lacks_falls_back_to_standard() {
+        assert_eq!(resolve_preset(&kits(), 0, 128, 25), 1);
+        assert_eq!(resolve_preset(&kits(), 0, 128 + 127, 25), 1);
+    }
+
+    #[test]
+    fn a_melodic_bank_the_font_lacks_falls_back_to_bank_0() {
+        assert_eq!(resolve_preset(&kits(), 0, 8, 0), 3);
+    }
+
+    #[test]
+    fn nothing_found_plays_the_default_preset() {
+        assert_eq!(resolve_preset(&kits(), 9, 8, 40), 9);
+        assert_eq!(resolve_preset(&HashMap::new(), 9, 128, 16), 9);
+    }
     use crate::soundfont::SoundFont;
     use std::{fs::File, path::PathBuf};
 
